@@ -70,7 +70,19 @@ this activity adds. Keep each part short. Update it when the plan changes.
 The four routines `bench.c` expects and what each one returns. Which
 registers you preserve and why.
 
+#### Registers we preserve and why
+
+TODO(Marc)
+
+#### Argument passing under cdecl
+
+TODO(Marc)
+
 ### Solution architecture
+
+#### Why sum_range_asm is reentrant
+
+TODO(Marc)
 
 #### Sort (`sort.asm`)
 
@@ -120,6 +132,14 @@ The ratio `bench` reports on `random1000.txt`, `sorted1000.txt`,
 `reverse1000.txt`, `duplicates.txt`, and `identical.txt`. Your worst case
 and its cause. One improvement and its estimated effect.
 
+| Input | n | qsort_asm (ms) | C qsort (ms) | Ratio (asm/C), median of 5 |
+|---|---|---|---|---|
+| random1000.txt |  |  |  |  |
+| sorted1000.txt |  |  |  |  |
+| reverse1000.txt |  |  |  |  |
+| duplicates.txt |  |  |  |  |
+| identical.txt |  |  |  |  |
+
 | File | Ratio |
 |---|---|
 | `random1000.txt` | |
@@ -129,6 +149,8 @@ and its cause. One improvement and its estimated effect.
 | `identical.txt` | |
 
 ### Timeline
+
+TODO(Marc)
 
 One line per week. Name the subsystem each week finishes and the member
 who owns it.
@@ -153,6 +175,8 @@ share one. The commit history must agree with this table.
 | Convention and measurement (`sum_range_asm`, the benchmarks) | Marc Raven Sian |
 
 ## Quirks and Issues
+
+TODO(Marc)
 
 Complete this section before the Week 3 progress report. The syllabus asks
 for documentation of quirks and issues with the complete implementation.
