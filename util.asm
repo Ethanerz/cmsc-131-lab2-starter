@@ -91,6 +91,20 @@ _gcd_asm:
         leave
         ret
 
+; ---------------------------------------------------------------------------
+; sum_range_asm  (OWNER: Marc)   int sum_range_asm(int lo, int hi)   cdecl
+; Returns lo + (lo+1) + ... + hi, or 0 if lo > hi. Must be REENTRANT.
+;
+; TODO(B1): C-facing wrapper. enter 0,0 / leave. Call _bench_callback EXACTLY ONCE,
+;           then call sum_range_rec(lo, hi). Remove pusha/popa. Clean the 2 pushed args.
+; TODO(B2): sum_range_rec base case: lo > hi returns 0 (SIGNED compare).
+; TODO(B3): sum_range_rec recursive step: lo + sum_range_rec(lo+1, hi).
+; TODO(B4): document the frame layout and the convention of the inner routine.
+;
+; Reentrancy rules: no .data/.bss writes. Args and locals live on the stack or in
+; registers. Do NOT call _bench_callback from inside the recursion (bench counts calls: want 2).
+; Registers: use only eax/ecx/edx (caller-saved). Then ebx/esi/edi/ebp need no saving.
+; ---------------------------------------------------------------------------
         global  _sum_range_asm
 _sum_range_asm:
         enter   0,0
@@ -107,4 +121,9 @@ _sum_range_asm:
         popa
         mov     eax, 0
         leave
+        ret
+
+sum_range_rec:
+        ; TODO(B2/B3): implement the recursive base case and step.
+        xor     eax, eax
         ret
