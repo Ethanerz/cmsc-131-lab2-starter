@@ -108,7 +108,7 @@ _gcd_asm:
         global  _sum_range_asm
 _sum_range_asm:
         enter   0,0
-        pusha
+
 
         ;
         ; TODO: sum_range. Call bench_callback once, then recurse on
@@ -117,13 +117,40 @@ _sum_range_asm:
         ; Keep every intermediate on the stack. A global counter or
         ; accumulator here is what breaks reentrancy.
         ;
+        call _bench_callback
+        push dword [ebp+12]
+        push dword [ebp+8]
+        call      sum_range_rec
+        add esp, 8
 
-        popa
-        mov     eax, 0
+
+
         leave
         ret
 
 sum_range_rec:
+        enter   0,0
+        mov edx, [ebp+12]
+        mov eax, [ebp+8]
+        cmp eax, edx
+        jg      .base_case
+
+        push edx
+        inc eax
+        push eax 
+        call sum_range_rec
+        add esp, 8
+
+        mov ecx, [ebp+8]
+        add eax, ecx
+        jmp .done
+
+
         ; TODO(B2/B3): implement the recursive base case and step.
-        xor     eax, eax
+.base_case:
+        mov eax, 0
+
+
+.done:
+        leave
         ret
