@@ -130,37 +130,17 @@ gcd_recursive:
         global  _sum_range_asm
 _sum_range_asm:
         enter   0,0
-        call    _bench_callback
-        push    dword [ebp+12]       ; hi
-        push    dword [ebp+8]        ; lo
-        call    sum_range_recursive
-        add     esp, 8
-        leave
-        ret
+        pusha
 
-; sum_range_recursive(lo, hi): one reentrant call has no mutable state
-; outside its stack frame. Recursive calls deliberately do not invoke
-; bench_callback, so C invokes it exactly once per public call.
-sum_range_recursive:
-        enter   0,0
-        push    ebx
+        ;
+        ; TODO: sum_range. Call bench_callback once, then recurse on
+        ; (lo + 1, hi) and add lo. The base case lo > hi is 0. Put the
+        ; recursion in a second routine that does not call bench_callback.
+        ; Keep every intermediate on the stack. A global counter or
+        ; accumulator here is what breaks reentrancy.
+        ;
 
-        mov     ebx, [ebp+8]         ; lo
-        cmp     ebx, [ebp+12]        ; signed lo vs hi
-        jg      .base_case
-
-        push    dword [ebp+12]       ; hi
-        lea     eax, [ebx+1]
-        push    eax                  ; lo + 1
-        call    sum_range_recursive
-        add     esp, 8
-        add     eax, ebx
-        jmp     .return
-
-.base_case:
+        popa
         mov     eax, 0
-
-.return:
-        pop     ebx
         leave
         ret
