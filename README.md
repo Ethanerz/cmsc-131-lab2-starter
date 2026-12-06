@@ -70,7 +70,38 @@ this activity adds. Keep each part short. Update it when the plan changes.
 The four routines `bench.c` expects and what each one returns. Which
 registers you preserve and why.
 
+`bsearch_asm` searches a sorted array of 32-bit integers recursively and
+returns the matching index or `-1` when the key is absent. It treats `n`
+as a count and starts at the inclusive range `lo = 0`, `hi = n - 1`, so an
+empty array is handled before indexing the array.
+
+`gcd_asm` computes Euclid's greatest common divisor recursively for
+nonnegative operands. It also reports the greatest recursion depth of the
+most recent call through the exported `gcd_depth` integer in `.bss`.
+
 ### Solution architecture
+
+`bsearch_asm` is the cdecl entry point in `search.asm`. It converts `n`
+into the initial inclusive bounds and calls `bsearch_recursive`. That
+helper receives `(arr, lo, hi, key)`, uses a fresh stack frame for every
+range, and preserves `ebx`, `esi`, and `edi`. It uses signed comparisons
+so negative array values compare correctly. The absent-key base case
+returns `-1`; a matched element returns its index in `eax`.
+
+The midpoint is computed as `lo + (hi - lo) / 2`, with the lower and upper
+halves halved using shifts after the `lo > hi` base case. This avoids
+overflow that `(lo + hi) / 2` can produce for large indices. `shr` is
+safe here because both bounds are reached in the nonnegative difference
+case.
+
+`gcd_asm` in `util.asm` resets `gcd_depth` on entry and calls
+`gcd_recursive(a, b, level)`. It starts at level 1 and updates
+`gcd_depth` only when the current level exceeds the saved peak. `b == 0`
+returns `a`; otherwise, it recursively calls `gcd(b, a % b)` at the next
+level. The remainder is calculated with `idiv` after `cdq` sign extends
+the dividend. Since the public inputs are nonnegative, signed division
+produces the Euclidean remainder correctly. For example,
+`gcd(1071, 462)` reaches depth 4 and returns 21.
 
 #### Sort (`sort.asm`)
 
@@ -161,8 +192,12 @@ did about it.
 
 ### Known issues
 
-- 
+- No search or GCD correctness issues are known in the implemented test
+  cases.
 
 ### Quirks
 
-- 
+- `bsearch_asm` returns `-1` for an empty array and for keys outside or
+  between the sorted values.
+- `gcd_asm` counts the first call as depth 1. The depth is a diagnostic
+  peak, not a GCD intermediate result.
