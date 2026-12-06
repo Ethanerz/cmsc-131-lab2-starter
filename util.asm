@@ -76,18 +76,54 @@ segment .text
         extern  _bench_callback
 _gcd_asm:
         enter   0,0
-        pusha
+        mov     dword [_gcd_depth], 0
+        push    dword 1              ; current recursion level
+        push    dword [ebp+12]       ; b
+        push    dword [ebp+8]        ; a
+        call    gcd_recursive
+        add     esp, 12
+        leave
+        ret
 
-        ;
-        ; TODO: gcd. Count the calls. Reset gcd_depth at entry, then keep
-        ; the deepest level reached, with the first call as level 1. Carry
-        ; the current level in a register or count it in the global, but
-        ; leave the peak behind. bench.c reads gcd_depth after the call
-        ; returns, so a counter that returns to zero on exit prints 0.
-        ;
+; gcd_recursive(a, b, level), using Euclid's algorithm. The external
+; gcd_depth is diagnostic peak state; all per-call values live on the stack.
+gcd_recursive:
+        enter   0,0
+        push    ebx
+        push    esi
 
-        popa
-        mov     eax, 0
+        mov     ebx, [ebp+8]         ; a
+        mov     esi, [ebp+12]        ; b
+        mov     eax, [ebp+16]        ; current level
+
+        cmp     eax, [_gcd_depth]
+        jle     .depth_checked
+        mov     [_gcd_depth], eax
+
+.depth_checked:
+        cmp     esi, 0
+        je      .base_case
+
+        ; Compute a % b for gcd(b, a % b). Both operands are nonnegative,
+        ; so cdq sign-extends eax before the signed division.
+        mov     eax, ebx
+        cdq
+        idiv    esi
+        mov     eax, [ebp+16]
+        inc     eax
+        push    eax                  ; level + 1
+        push    edx                  ; a % b
+        push    esi                  ; b
+        call    gcd_recursive
+        add     esp, 12
+        jmp     .return
+
+.base_case:
+        mov     eax, ebx
+
+.return:
+        pop     esi
+        pop     ebx
         leave
         ret
 
