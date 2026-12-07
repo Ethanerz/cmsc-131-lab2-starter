@@ -91,20 +91,67 @@ _gcd_asm:
         leave
         ret
 
+; ---------------------------------------------------------------------------
+; sum_range_asm   int sum_range_asm(int lo, int hi)   cdecl, C-facing
+; Returns lo + (lo+1) + ... + hi, or 0 if lo > hi.
+;
+; Calls bench_callback exactly once (bench uses it to start a second
+; sum_range_asm before this one finishes), then hands the work to
+; sum_range_rec, which never calls it.
+;
+; Reentrant: no .data or .bss is read or written. Everything lives in the
+; stack frame and in registers, so a second call starting mid-flight gets
+; its own frame and cannot disturb this one.
+;
+; Registers: only eax, ecx, edx (caller-saved) are used, so ebx/esi/edi/ebp
+; need no saving. lo and hi are read from the frame after the callback
+; because C may overwrite eax/ecx/edx during it.
+; ---------------------------------------------------------------------------
         global  _sum_range_asm
 _sum_range_asm:
         enter   0,0
-        pusha
 
-        ;
-        ; TODO: sum_range. Call bench_callback once, then recurse on
-        ; (lo + 1, hi) and add lo. The base case lo > hi is 0. Put the
-        ; recursion in a second routine that does not call bench_callback.
-        ; Keep every intermediate on the stack. A global counter or
-        ; accumulator here is what breaks reentrancy.
-        ;
 
-        popa
-        mov     eax, 0
+        call    _bench_callback         ; once per call from C; may clobber eax/ecx/edx
+        push    dword [ebp+12]          ; hi (cdecl pushes right to left)
+        push    dword [ebp+8]           ; lo, read from the frame, not from a register
+        call    sum_range_rec
+        add     esp, 8                  ; remove our 2 arguments (2 x 4 bytes)
         leave
+        ret
+
+; sum_range_rec: inner recursive routine. Convention (ours to define):
+;   arguments on the stack, pushed right to left: hi, then lo
+;   result in eax; the caller removes the 2 arguments (add esp, 8)
+;   clobbers eax, ecx, edx only; ebx/esi/edi/ebp untouched
+;   never calls bench_callback; touches no static storage
+;
+; Frame after enter 0,0 (higher addresses first):
+;   [ebp+12]  hi
+;   [ebp+ 8]  lo
+;   [ebp+ 4]  return address
+;   [ebp+ 0]  saved ebp    <- ebp (and esp, since there are no locals)
+;
+; rec(lo, hi) = 0 if lo > hi, else lo + rec(lo+1, hi)
+sum_range_rec:
+        enter   0, 0
+        mov     edx, [ebp+12]           ; edx = hi
+        mov     eax, [ebp+8]            ; eax = lo
+        cmp     eax, edx
+        jg      .base_case              ; signed: lo > hi means an empty range
+
+        push    edx                     ; hi
+        inc     eax
+        push    eax                     ; lo + 1
+        call    sum_range_rec           ; eax = rec(lo+1, hi)
+        add     esp, 8                  ; remove the 2 arguments
+
+        mov     ecx, [ebp+8]            ; my own lo, from MY frame (deeper calls reused ecx)
+        add     eax, ecx
+        jmp     .done
+
+.base_case:
+        mov     eax, 0                  ; empty range sums to 0
+.done:
+        leave                           ; undo enter
         ret
