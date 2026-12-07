@@ -49,23 +49,77 @@ segment .text
         global  _bsearch_asm
 _bsearch_asm:
         enter   0,0
-        pusha
+        ; The public interface uses the half-open count n; the helper uses
+        ; inclusive bounds [lo, hi].
+        mov     eax, [ebp+12]
+        dec     eax
+        push    dword [ebp+16]       ; key
+        push    eax                  ; hi = n - 1
+        push    dword 0              ; lo
+        push    dword [ebp+8]        ; arr
+        call    bsearch_recursive
+        add     esp, 16
+        leave
+        ret
 
-        ;
-        ; TODO: search.
-        ;
-        ; n is a count, so the search range is lo=0, hi=n-1. An empty array
-        ; has n=0, which makes hi=-1 before the first comparison. That case
-        ; must return -1 immediately.
-        ;
-        ; For the midpoint, compute hi - lo first, halve it, then add lo.
-        ; The base case runs before the midpoint, so hi - lo is never
-        ; negative there and a shift halves it. If you reach for idiv
-        ; instead, sign-extend with cdq. mov edx, 0 is right only for a
-        ; dividend that cannot be negative.
-        ;
+; bsearch_recursive(arr, lo, hi, key), with arguments at ebp+8 through
+; ebp+20. Each recursive invocation owns its saved registers and arguments.
+bsearch_recursive:
+        enter   0,0
+        push    ebx
+        push    esi
+        push    edi
 
-        popa
-        mov     eax, 0
+        mov     esi, [ebp+8]         ; arr
+        mov     ebx, [ebp+12]        ; lo
+        mov     edi, [ebp+16]        ; hi
+
+        cmp     ebx, edi
+        jg      .not_found
+
+        ; hi - lo is nonnegative within this branch, so halve it before
+        ; adding lo; unlike (lo + hi) / 2, this avoids overflowing the sum.
+        mov     eax, edi
+        sub     eax, ebx
+        shr     eax, 1
+        add     eax, ebx             ; mid
+
+        mov     edx, [esi+eax*4]
+        cmp     edx, [ebp+20]        ; signed integer comparison
+        je      .found
+        jl      .search_upper
+
+        ; arr[mid] > key: search [lo, mid - 1].
+        dec     eax
+        push    dword [ebp+20]       ; key
+        push    eax                  ; hi = mid - 1
+        push    ebx                  ; lo
+        push    esi                  ; arr
+        call    bsearch_recursive
+        add     esp, 16
+        jmp     .return
+
+.search_upper:
+        ; arr[mid] < key: search [mid + 1, hi].
+        inc     eax
+        push    dword [ebp+20]       ; key
+        push    edi                  ; hi
+        push    eax                  ; lo = mid + 1
+        push    esi                  ; arr
+        call    bsearch_recursive
+        add     esp, 16
+        jmp     .return
+
+.found:
+        ; eax already contains mid.
+        jmp     .return
+
+.not_found:
+        mov     eax, -1
+
+.return:
+        pop     edi
+        pop     esi
+        pop     ebx
         leave
         ret
