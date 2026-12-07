@@ -79,7 +79,21 @@ empty array is handled before indexing the array.
 nonnegative operands. It also reports the greatest recursion depth of the
 most recent call through the exported `gcd_depth` integer in `.bss`.
 
+#### Registers we preserve and why
+
+TODO(Marc)
+
+#### Argument passing under cdecl
+
+TODO(Marc)
+
 ### Solution architecture
+
+#### Why sum_range_asm is reentrant
+
+TODO(Marc)
+
+#### Search and GCD (`search.asm`, `util.asm`)
 
 `bsearch_asm` is the cdecl entry point in `search.asm`. It converts `n`
 into the initial inclusive bounds and calls `bsearch_recursive`. That
@@ -151,6 +165,14 @@ The ratio `bench` reports on `random1000.txt`, `sorted1000.txt`,
 `reverse1000.txt`, `duplicates.txt`, and `identical.txt`. Your worst case
 and its cause. One improvement and its estimated effect.
 
+| Input | n | qsort_asm (ms) | C qsort (ms) | Ratio (asm/C), median of 5 |
+|---|---|---|---|---|
+| random1000.txt |  |  |  |  |
+| sorted1000.txt |  |  |  |  |
+| reverse1000.txt |  |  |  |  |
+| duplicates.txt |  |  |  |  |
+| identical.txt |  |  |  |  |
+
 | File | Ratio |
 |---|---|
 | `random1000.txt` | |
@@ -160,6 +182,8 @@ and its cause. One improvement and its estimated effect.
 | `identical.txt` | |
 
 ### Timeline
+
+TODO(Marc)
 
 One line per week. Name the subsystem each week finishes and the member
 who owns it.
@@ -184,6 +208,8 @@ share one. The commit history must agree with this table.
 | Convention and measurement (`sum_range_asm`, the benchmarks) | Marc Raven Sian |
 
 ## Quirks and Issues
+
+TODO(Marc)
 
 Complete this section before the Week 3 progress report. The syllabus asks
 for documentation of quirks and issues with the complete implementation.
