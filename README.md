@@ -185,7 +185,7 @@ Marc ran five `./bench.exe --sort` invocations per input in Git Bash on a Lenovo
 
 | Input | n | qsort_asm (ms) | C qsort (ms) | Ratio (asm/C), median of 5 |
 |---|---|---|---|---|
-| random1000.txt | 1000 | 0.051 | 0.084 | 0.61x |
+| random1000.txt | 1000 | 0.051 | 0.084 | 0.58x |
 | sorted1000.txt | 1000 | 0.359 | 0.025 | 14.11x |
 | reverse1000.txt | 1000 | 0.354 | 0.029 | 13.32x |
 | duplicates.txt | 500 | 0.046 | 0.007 | 5.14x |
@@ -197,7 +197,7 @@ The highest measured median ratio is for `sorted1000.txt` at 14.11x. Reverse is 
 
 With Lomuto partitioning and the last element as pivot, sorted data uses the maximum as pivot and leaves an `n-1:0` split; reverse data uses the minimum and also leaves `n-1:0`; identical data sends all equal keys to one side and degenerates similarly. For 1000-element sorted and reverse inputs, this means about `1000 * 999 / 2 = 499,500` comparisons and roughly 1000 recursive frames, instead of about `n log2(n)`, roughly 10,000 comparisons, for balanced partitions. Sorted is the highest-ratio file in these measurements, while reverse has nearly the same assembly time and similarly quadratic work. The medians printed for time are rounded to 0.001 ms; ratios are calculated from unrounded benchmark timings, so a ratio need not equal the division of the displayed median times.
 
-The random-input ratio (0.61x) is not proof that the assembly sort is inherently faster: C's `qsort` calls `cmp_int` through a function pointer for each comparison, so comparator-call overhead contributes to the C timing. The ratio also depends on the platform's C library.
+The random-input ratio (0.58x) is not proof that the assembly sort is inherently faster: C's `qsort` calls `cmp_int` through a function pointer for each comparison, so comparator-call overhead contributes to the C timing. The ratio also depends on the platform's C library.
 
 The timings are printed to 0.001 ms. In `identical.txt`, the C qsort median displays as 0.001 ms and one run displayed as 0.000 ms; its ratio is therefore especially sensitive to timing resolution and the smaller input size.
 
