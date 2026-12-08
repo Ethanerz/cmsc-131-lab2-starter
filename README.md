@@ -83,7 +83,9 @@ most recent call through the exported `gcd_depth` integer in `.bss`.
 
 The cdecl convention divides registers into two groups. `ebx`, `esi`, `edi`, and `ebp` are callee-saved: a called routine that uses them must restore their incoming values before returning. `eax`, `ecx`, and `edx` are caller-saved, so the caller cannot assume that a call preserves them.
 
-`sum_range_asm` and `sum_range_rec` use only caller-saved registers, except that `enter` and `leave` manage `ebp`; therefore Marc's routines save no additional registers. The sort routine uses `ebx`, `esi`, and `edi` to retain the array, bounds, and partition state through recursive calls, so `qsort_inner` and `partition` push those registers on entry and pop them in reverse order before returning. This preservation matters for recursion because `qsort_inner` is also a caller: a clobbered `esi` would lose the outer call's array base and could make later swaps use the wrong address. Ethan's final search and gcd routines must likewise preserve and restore any callee-saved registers they use.
+`sum_range_asm` and `sum_range_rec` use only caller-saved registers and do not save `ebx`, `esi`, or `edi`; `enter` and `leave` manage `ebp` for the cdecl frame. The sort routine uses `ebx`, `esi`, and `edi` to retain the array, bounds, and partition state through recursive calls: `qsort_inner` and `partition` push those registers on entry and pop `edi`, `esi`, then `ebx` before returning. This preservation matters for recursion because `qsort_inner` is also a caller: a clobbered `esi` would lose the outer call's array base and could make later swaps use the wrong address.
+
+The final binary search is also explicit about its callee-saved registers. `bsearch_recursive` saves and restores `ebx`, `esi`, and `edi`, which hold `lo`, the array pointer, and `hi` while it recurses; the C-facing `bsearch_asm` itself does not use those registers. The final GCD helper saves and restores `ebx` and `esi`, holding `a` and `b`; `_gcd_asm` calls `gcd_recursive` and only that helper needs the two explicit pushes and pops. Neither search nor GCD uses `edi` in the implementation.
 
 The hostile probe places sentinels in `ebx`, `esi`, and `edi`, calls each routine, and compares the registers afterward. It also compares `esp` to detect a forgotten argument cleanup or an extra pop. A sentinel mismatch means the routine clobbered a callee-saved register, while a nonzero stack offset means cdecl stack balance was violated; changing `ebp` can invalidate the caller's frame and is also a failure.
 
@@ -191,13 +193,13 @@ A median-of-three pivot is a specific improvement that would compare and select 
 
 ### Timeline
 
-The recorded git dates show that Lunele's sort implementation was merged on November 19, 2026. Marc's README scaffold was committed on November 28, followed on November 29 by the reentrant sum implementation and frame-documentation commit.
+The recorded git dates show that Lunele's sort implementation was merged on November 19, 2026. Marc's README scaffold was committed on November 28, followed on November 29 by the reentrant sum implementation and frame-documentation commit. Ethan committed the binary-search implementation on December 6 and the GCD implementation on December 6; the integrated Ethan branch and Marc PR merges reached `main` on December 8.
 
 | Week | Goal | Owner |
 |---|---|---|
 | 1, Nov 19-29 | Sort implementation merged; subsystem ownership documented; sum-range scaffold, implementation, and frame comments completed | Lunele Iven Moscoso / Marc Raven Sian |
-| 2, Nov 30-Dec 6 | Convention and reentrancy README work; teammate hostile reviews and integrated checks remain to be recorded | Marc Raven Sian; Ethan Gapulan; Lunele Iven Moscoso |
-| 3, Dec 7 onward | Measurements, worst-case and improvement analysis, remaining README work, and final checks | Marc Raven Sian |
+| 2, Nov 30-Dec 6 | Convention and reentrancy README work; binary search and GCD implementations committed | Marc Raven Sian / Ethan Gapulan |
+| 3, Dec 7-8 | Teammate branches merged; remaining README work and final integrated checks | All members |
 | 4 | Defense rehearsal and delivery before the December 9 course cutoff | All members |
 
 ## Subsystem Ownership
