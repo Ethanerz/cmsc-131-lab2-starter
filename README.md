@@ -72,17 +72,25 @@ registers you preserve and why.
 
 #### Registers we preserve and why
 
-TODO(Marc)
+The cdecl convention divides registers into two groups. `ebx`, `esi`, `edi`, and `ebp` are callee-saved: a called routine that uses them must restore their incoming values before returning. `eax`, `ecx`, and `edx` are caller-saved, so the caller cannot assume that a call preserves them.
+
+`sum_range_asm` and `sum_range_rec` use only caller-saved registers, except that `enter` and `leave` manage `ebp`; therefore Marc's routines save no additional registers. The sort routine uses `ebx`, `esi`, and `edi` to retain the array, bounds, and partition state through recursive calls, so `qsort_inner` and `partition` push those registers on entry and pop them in reverse order before returning. This preservation matters for recursion because `qsort_inner` is also a caller: a clobbered `esi` would lose the outer call's array base and could make later swaps use the wrong address. Ethan's final search and gcd routines must likewise preserve and restore any callee-saved registers they use.
+
+The hostile probe places sentinels in `ebx`, `esi`, and `edi`, calls each routine, and compares the registers afterward. It also compares `esp` to detect a forgotten argument cleanup or an extra pop. A sentinel mismatch means the routine clobbered a callee-saved register, while a nonzero stack offset means cdecl stack balance was violated; changing `ebp` can invalidate the caller's frame and is also a failure.
 
 #### Argument passing under cdecl
 
-TODO(Marc)
+Under cdecl, the caller pushes function arguments from right to left, and `call` pushes the return address after the arguments. After `enter 0,0`, `[ebp+8]` contains the first argument, `[ebp+12]` contains the second, and additional arguments continue at the next four-byte offsets. Integer or pointer results are returned in `eax`. The caller is responsible for removing pushed arguments after the call, typically with `add esp, 4*n` for `n` arguments.
+
+The C-facing routines follow cdecl, but their internal recursive helpers use documented conventions of their own. `sum_range_rec` receives `lo` and `hi` at `[ebp+8]` and `[ebp+12]`, returns the sum in `eax`, and expects its caller to remove both arguments with `add esp, 8`. Likewise, `qsort_inner` and `partition` use stack arguments and return values according to their comments, and every caller removes the exact number of arguments it pushed.
 
 ### Solution architecture
 
 #### Why sum_range_asm is reentrant
 
-TODO(Marc)
+Reentrant code can overlap another invocation of itself while keeping each call's arguments and partial results separate. `sum_range_asm` does not write either `.data` or `.bss`, so it has no shared total or other mutable static state. The C-facing wrapper gets `lo` and `hi` from its own frame, calls `_bench_callback` exactly once before recursion, and then each call to `sum_range_rec` receives a separate pair of stack arguments and has a separate frame for the saved frame pointer, return address, and lower-lo/hi values.
+
+Recursion and reentrancy are related only in that both involve nested calls; they are not the same property. A recursive routine can still be non-reentrant if it updates one shared variable. In the non-reentrant example, a single `.bss` total is reset by the outer call, the callback starts the nested call, and the nested call leaves 5050 in that shared location. The outer call then adds the 1-to-1000 sum and returns 505550 instead of 500500; checking only the nested result would miss the outer corruption.
 
 #### Sort (`sort.asm`)
 
@@ -128,39 +136,36 @@ each owner works in a separate file.
 
 ### Measurements
 
-The ratio `bench` reports on `random1000.txt`, `sorted1000.txt`,
-`reverse1000.txt`, `duplicates.txt`, and `identical.txt`. Your worst case
-and its cause. One improvement and its estimated effect.
+Measurements will be recorded by Marc after the sort is available in the benchmark environment. The report must name Marc as runner and identify one machine, its OS and compiler, and the short git hash of the sort revision used. Timings from different machines or C libraries cannot be combined, and a ratio is valid only when the corresponding run reports `Match: YES`; Marc will collect five runs per file and use the median, not the fastest run.
 
 | Input | n | qsort_asm (ms) | C qsort (ms) | Ratio (asm/C), median of 5 |
 |---|---|---|---|---|
-| random1000.txt |  |  |  |  |
-| sorted1000.txt |  |  |  |  |
-| reverse1000.txt |  |  |  |  |
-| duplicates.txt |  |  |  |  |
-| identical.txt |  |  |  |  |
+| random1000.txt | 1000 | pending measurement | pending measurement | pending measurement |
+| sorted1000.txt | 1000 | pending measurement | pending measurement | pending measurement |
+| reverse1000.txt | 1000 | pending measurement | pending measurement | pending measurement |
+| duplicates.txt | 500 | pending measurement | pending measurement | pending measurement |
+| identical.txt | 100 | pending measurement | pending measurement | pending measurement |
 
-| File | Ratio |
-|---|---|
-| `random1000.txt` | |
-| `sorted1000.txt` | |
-| `reverse1000.txt` | |
-| `duplicates.txt` | |
-| `identical.txt` | |
+#### Worst case
+
+The worst case cannot be named from the preliminary single-run figures without doing Marc's five-run measurement on one machine. Lomuto partitioning with the last element as pivot predicts three vulnerable inputs: sorted data gives a `n-1:0` split because the pivot is the maximum, reverse data gives the same kind of split because the pivot is the minimum, and identical data gives it because every element equals the pivot. At `n=1000`, those splits make roughly `1000 * 999 / 2`, or about 500,000 comparisons. A balanced partition makes about `n log2(n)`, roughly 10,000 comparisons, so the imbalance can cost about 50 times more work.
+
+Before stating why any two ratios differ, Marc must compare their absolute assembly and C timings. `bench` computes the ratio as assembly time divided by C qsort time, so a larger ratio can come from faster C behavior or slower assembly behavior. It is not valid to infer the assembly cost from the ratio alone.
+
+#### One improvement
+
+A median-of-three pivot is a specific improvement that would compare and select a pivot nearer the median of the first, middle, and last elements. It should reduce the bad splits for sorted and reverse input and bring both closer to the random case. It may add comparison and swap overhead, but the estimate is based on reducing roughly 500,000 Lomuto comparisons toward roughly 10,000 on a balanced partition, roughly a 50-times reduction minus pivot-selection overhead. It will not fix identical input: if all keys are equal, every median candidate is equal and a standard two-way Lomuto partition can still produce a `n-1:0` split. A three-way partition that separates less-than, equal, and greater-than keys would address identical values, although it would be a separate implementation.
 
 ### Timeline
 
-TODO(Marc)
-
-One line per week. Name the subsystem each week finishes and the member
-who owns it.
+The recorded git dates show that Lunele's sort implementation was merged on November 19, 2026. Marc's README scaffold was committed on November 28, followed on November 29 by the reentrant sum implementation and frame-documentation commit.
 
 | Week | Goal | Owner |
 |---|---|---|
-| 1 | | |
-| 2 | | |
-| 3 | | |
-| 4 | Defense | |
+| 1, Nov 19-29 | Sort implementation merged; subsystem ownership documented; sum-range scaffold, implementation, and frame comments completed | Lunele Iven Moscoso / Marc Raven Sian |
+| 2, Nov 30-Dec 6 | Convention and reentrancy README work; teammate hostile reviews and integrated checks remain to be recorded | Marc Raven Sian; Ethan Gapulan; Lunele Iven Moscoso |
+| 3, Dec 7 onward | Measurements, worst-case and improvement analysis, remaining README work, and final checks | Marc Raven Sian |
+| 4 | Defense rehearsal and delivery before the December 9 course cutoff | All members |
 
 ## Subsystem Ownership
 
@@ -176,7 +181,9 @@ share one. The commit history must agree with this table.
 
 ## Quirks and Issues
 
-TODO(Marc)
+One implementation quirk is the starter's `pusha`/`popa` stub. `popa` restores all general-purpose registers, including `eax`, but cdecl callers expect the integer return value in `eax` after the callee returns. Marc's implementation therefore removed both instructions and used only a normal `enter`/`leave` prologue plus explicit stack cleanup.
+
+A passing first-run hostile check on a stub also proves very little: a stub that does not use `ebx`, `esi`, or `edi` and does not call anything leaves all sentinels unchanged accidentally. The hostile result becomes meaningful only after the real routine is implemented and its arguments and stack cleanup are exercised.
 
 Complete this section before the Week 3 progress report. The syllabus asks
 for documentation of quirks and issues with the complete implementation.
