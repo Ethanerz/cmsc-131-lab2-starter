@@ -70,6 +70,10 @@ this activity adds. Keep each part short. Update it when the plan changes.
 The four routines `bench.c` expects and what each one returns. Which
 registers you preserve and why.
 
+`qsort_asm` sorts `n` 32-bit signed integers in place, ascending, with a
+recursive Lomuto quicksort. It returns nothing; the result is the
+reordered array.
+
 `bsearch_asm` searches a sorted array of 32-bit integers recursively and
 returns the matching index or `-1` when the key is absent. It treats `n`
 as a count and starts at the inclusive range `lo = 0`, `hi = n - 1`, so an
@@ -78,6 +82,10 @@ empty array is handled before indexing the array.
 `gcd_asm` computes Euclid's greatest common divisor recursively for
 nonnegative operands. It also reports the greatest recursion depth of the
 most recent call through the exported `gcd_depth` integer in `.bss`.
+
+`sum_range_asm` returns the sum of the integers from `lo` to `hi`
+inclusive, or 0 when `lo > hi`. It calls `bench_callback` once per call
+from C and must be reentrant.
 
 #### Registers we preserve and why
 
@@ -112,11 +120,13 @@ range, and preserves `ebx`, `esi`, and `edi`. It uses signed comparisons
 so negative array values compare correctly. The absent-key base case
 returns `-1`; a matched element returns its index in `eax`.
 
-The midpoint is computed as `lo + (hi - lo) / 2`, with the lower and upper
-halves halved using shifts after the `lo > hi` base case. This avoids
-overflow that `(lo + hi) / 2` can produce for large indices. `shr` is
-safe here because both bounds are reached in the nonnegative difference
-case.
+The midpoint is computed as `lo + (hi - lo) / 2`, not `(lo + hi) / 2`.
+The sum `lo + hi` can exceed 2^31 - 1 once the indices are large, which
+wraps it negative and puts the midpoint outside the array. `hi - lo` is
+never larger than the array, so it cannot overflow, and adding half of it
+back to `lo` stays between `lo` and `hi`. The halving uses `shr eax, 1`.
+That is safe because the `lo > hi` base case runs first, so `hi - lo` is
+never negative when it is shifted.
 
 `gcd_asm` in `util.asm` resets `gcd_depth` on entry and calls
 `gcd_recursive(a, b, level)`. It starts at level 1 and updates
@@ -187,7 +197,7 @@ The highest measured median ratio is for `sorted1000.txt` at 14.11x. Reverse is 
 
 With Lomuto partitioning and the last element as pivot, sorted data uses the maximum as pivot and leaves an `n-1:0` split; reverse data uses the minimum and also leaves `n-1:0`; identical data sends all equal keys to one side and degenerates similarly. For 1000-element sorted and reverse inputs, this means about `1000 * 999 / 2 = 499,500` comparisons and roughly 1000 recursive frames, instead of about `n log2(n)`, roughly 10,000 comparisons, for balanced partitions. Sorted is the highest-ratio file in these measurements, while reverse has nearly the same assembly time and similarly quadratic work. The medians printed for time are rounded to 0.001 ms; ratios are calculated from unrounded benchmark timings, so a ratio need not equal the division of the displayed median times.
 
-The random-input ratio (0.58x) is not proof that the assembly sort is inherently faster: C's `qsort` calls `cmp_int` through a function pointer for each comparison, so comparator-call overhead contributes to the C timing. The ratio also depends on the platform's C library.
+The random-input ratio (0.61x) is not proof that the assembly sort is inherently faster: C's `qsort` calls `cmp_int` through a function pointer for each comparison, so comparator-call overhead contributes to the C timing. The ratio also depends on the platform's C library.
 
 The timings are printed to 0.001 ms. In `identical.txt`, the C qsort median displays as 0.001 ms and one run displayed as 0.000 ms; its ratio is therefore especially sensitive to timing resolution and the smaller input size.
 
@@ -220,10 +230,6 @@ share one. The commit history must agree with this table.
 
 ## Quirks and Issues
 
-One implementation quirk is the starter's `pusha`/`popa` stub. `popa` restores all general-purpose registers, including `eax`, but cdecl callers expect the integer return value in `eax` after the callee returns. Marc's implementation therefore removed both instructions and used only a normal `enter`/`leave` prologue plus explicit stack cleanup.
-
-A passing first-run hostile check on a stub also proves very little: a stub that does not use `ebx`, `esi`, or `edi` and does not call anything leaves all sentinels unchanged accidentally. The hostile result becomes meaningful only after the real routine is implemented and its arguments and stack cleanup are exercised.
-
 Complete this section before the Week 3 progress report. The syllabus asks
 for documentation of quirks and issues with the complete implementation.
 One entry per item. State what happens, what causes it, and what the group
@@ -238,3 +244,5 @@ did about it.
 
 - `qsort_inner` uses the required last-element Lomuto pivot, so already sorted and reverse 1000-value inputs take quadratic work and have recursion depth near 1000. Their observed assembly medians (0.359 ms and 0.354 ms) are much higher than the random 1000-value median (0.051 ms).
 - `gcd_asm` counts the first call as depth 1. `gcd_depth` is the peak recursion depth for diagnostics, not an intermediate GCD result.
+- The starter stubs wrap their bodies in `pusha`/`popa`. `popa` restores all general-purpose registers, including `eax`, so any return value set before it is lost; cdecl callers read the result from `eax`. The implementations removed both instructions and use a normal `enter`/`leave` prologue with explicit saves of only the callee-saved registers each routine uses.
+- A passing first-run hostile check on a stub proves very little: a stub that does not use `ebx`, `esi`, or `edi` and does not call anything leaves all sentinels unchanged by accident. The hostile result became meaningful only after the real routines were implemented and their arguments and stack cleanup were exercised.
